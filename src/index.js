@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawn, spawnSync } from "child_process";
+import { execFile, spawn, spawnSync } from "child_process";
 import { splitStream } from "@simple-libs/stream-utils";
 import { outputStream } from "@simple-libs/child-process-utils";
 import fs from "fs";
@@ -52,6 +52,9 @@ async function* getCommits() {
 		`--find-renames`,
 		`--numstat`,
 		`--format=${COMMIT_SEPARATOR}%nhash: %H%nparents: %P%nsubject: %s%nauthor name: %an%nauthor date: %aI%ncommitter name: %cn%ncommitter date: %cI%nbody:%n%b%n${BODY_END}`,
+		// No revision given, so git reads everything reachable from HEAD, which
+		// gives a clearer error than an explicit HEAD in an empty repository.
+		// countCommits() counts the same set; keep the two in step.
 	];
 	const stdout = outputStream(
 		spawn("git", args, {
@@ -67,6 +70,41 @@ async function* getCommits() {
 		if (!chunk) continue;
 		yield chunk;
 	}
+}
+
+/**
+ * Counts the commits `git log` in getCommits() will read, for the progress
+ * total: everything reachable from HEAD. `--` keeps a file named HEAD from
+ * making the revision ambiguous.
+ *
+ * @returns {Promise<number | null>} null when git fails, e.g. in an empty repository
+ */
+function countCommits() {
+	return new Promise((resolve) => {
+		execFile("git", ["rev-list", "--count", "HEAD", "--"], (error, stdout) => {
+			const count = error ? Number.NaN : Number.parseInt(stdout, 10);
+			resolve(Number.isFinite(count) ? count : null);
+		});
+	});
+}
+
+/**
+ * The progress line. With a total, the count and percentage are left-padded
+ * to their final widths so the line keeps its width as it fills.
+ *
+ * @param {number} count Commits read so far
+ * @param {number | null} total Commits to read, when known
+ * @returns {string}
+ */
+function formatProgress(count, total) {
+	const read = count.toLocaleString("en-US");
+	if (total === null || total === 0) {
+		return `Reading commits… ${read}`;
+	}
+	const of = total.toLocaleString("en-US");
+	// Capped, as a commit made between the count and the read can overshoot.
+	const percent = Math.min(100, Math.floor((count / total) * 100));
+	return `Reading commits… ${read.padStart(of.length)} / ${of} (${String(percent).padStart(3)}%)`;
 }
 
 /**
@@ -252,6 +290,14 @@ async function main() {
 
 	const progress = createProgress();
 	let commitCount = 0;
+	/** @type {number | null} */
+	let total = null;
+	// Runs alongside git log; until it answers the line shows the count alone.
+	if (progress.enabled) {
+		countCommits().then((count) => {
+			total = count;
+		});
+	}
 	progress.update("Reading commits…");
 	try {
 		for await (const chunk of getCommits()) {
@@ -262,7 +308,7 @@ async function main() {
 			output.write(`${first ? "" : ",\n"}${JSON.stringify(commit, null, 2)}`);
 			first = false;
 			commitCount++;
-			progress.update(`Reading commits… ${commitCount.toLocaleString("en-US")}`);
+			progress.update(formatProgress(commitCount, total));
 		}
 	} finally {
 		// Also on failure, so an error message starts on a clean line.
@@ -292,26 +338,54 @@ const PROGRESS_INTERVAL_MS = 100;
 /**
  * A single status line on stderr, redrawn in place. Does nothing when stderr
  * is not a terminal, so logs and pipes stay clean. Redraws are throttled;
- * the latest text is kept so a skipped update is not lost for long.
+ * an update that arrives too soon is drawn when the interval is up, unless a
+ * newer one replaces it first, so the line never stays behind for long.
  *
- * @returns {{ update(text: string): void, clear(): void }}
+ * @returns {{ enabled: boolean, update(text: string): void, clear(): void }}
  */
 function createProgress() {
 	const stream = process.stderr;
 	if (!stream.isTTY) {
-		return { update() {}, clear() {} };
+		return { enabled: false, update() {}, clear() {} };
 	}
 	let lastDraw = 0;
 	let drawn = false;
+	/** @type {string | null} */
+	let pending = null;
+	/** @type {NodeJS.Timeout | null} */
+	let timer = null;
+
+	/** @param {string} text */
+	function draw(text) {
+		lastDraw = Date.now();
+		drawn = true;
+		stream.write(`\r\x1b[K${text}`);
+	}
+
 	return {
+		enabled: true,
 		update(text) {
-			const now = Date.now();
-			if (drawn && now - lastDraw < PROGRESS_INTERVAL_MS) return;
-			lastDraw = now;
-			drawn = true;
-			stream.write(`\r\x1b[K${text}`);
+			const wait = lastDraw + PROGRESS_INTERVAL_MS - Date.now();
+			if (!drawn || wait <= 0) {
+				pending = null;
+				draw(text);
+				return;
+			}
+			pending = text;
+			if (timer === null) {
+				timer = setTimeout(() => {
+					timer = null;
+					if (pending !== null) draw(pending);
+					pending = null;
+				}, wait);
+				// Never keep the process alive just to redraw.
+				timer.unref();
+			}
 		},
 		clear() {
+			if (timer !== null) clearTimeout(timer);
+			timer = null;
+			pending = null;
 			if (drawn) stream.write("\r\x1b[K");
 			drawn = false;
 		},
