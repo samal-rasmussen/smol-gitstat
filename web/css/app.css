@@ -32,9 +32,6 @@
 }
 
 /* url() in a custom property resolves against this stylesheet, so the icon files are addressed from here. */
-.icon-upload {
-  --icon: url(../assets/icons/upload.svg);
-}
 .icon-chart-line {
   --icon: url(../assets/icons/chart-line.svg);
 }
@@ -46,9 +43,6 @@
 }
 .icon-info {
   --icon: url(../assets/icons/info.svg);
-}
-.icon-trash-2 {
-  --icon: url(../assets/icons/trash-2.svg);
 }
 .icon-git-merge {
   --icon: url(../assets/icons/git-merge.svg);

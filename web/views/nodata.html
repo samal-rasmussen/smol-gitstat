@@ -1,0 +1,13 @@
+<section class="nodata-view narrow">
+  <h1>No data</h1>
+  <p
+    class="error-text"
+    role="alert"
+    x-show="$store.app.loadError !== ''"
+    x-text="$store.app.loadError"
+  ></p>
+  <p>
+    Run <code>npx smol-gitstat</code> in a git repository. It reads the history, serves this page
+    and opens it with that data loaded.
+  </p>
+</section>

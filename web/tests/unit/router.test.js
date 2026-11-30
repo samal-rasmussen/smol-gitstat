@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHash, parseHash } from "../../js/router.js";
 
-test("parseHash maps the empty path and /upload to the upload view", () => {
-  assert.deepEqual(parseHash(""), { view: "upload", query: {} });
-  assert.deepEqual(parseHash("#"), { view: "upload", query: {} });
-  assert.deepEqual(parseHash("#/"), { view: "upload", query: {} });
-  assert.deepEqual(parseHash("#/upload"), { view: "upload", query: {} });
+test("parseHash maps the empty path to the graphs view", () => {
+  assert.deepEqual(parseHash(""), { view: "graphs", query: {} });
+  assert.deepEqual(parseHash("#"), { view: "graphs", query: {} });
+  assert.deepEqual(parseHash("#/"), { view: "graphs", query: {} });
 });
 
 test("parseHash resolves known views with and without the leading #", () => {
@@ -18,6 +17,7 @@ test("parseHash resolves known views with and without the leading #", () => {
 test("parseHash returns null for unknown paths", () => {
   assert.equal(parseHash("#/nope").view, null);
   assert.equal(parseHash("#/graphs/deep").view, null);
+  assert.equal(parseHash("#/upload").view, null);
 });
 
 test("parseHash decodes query parameters", () => {
@@ -28,7 +28,6 @@ test("parseHash decodes query parameters", () => {
 });
 
 test("buildHash serialises views and queries", () => {
-  assert.equal(buildHash("upload"), "#/");
   assert.equal(buildHash("about"), "#/about");
   assert.equal(
     buildHash("graphs", { agg: "commits", by: "author" }),

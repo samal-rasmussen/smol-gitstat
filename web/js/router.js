@@ -6,7 +6,7 @@
  * serialisation are pure functions so they run under Node for unit tests.
  */
 
-const VIEWS = ["upload", "graphs", "commits", "config", "about"];
+const VIEWS = ["graphs", "commits", "config", "about"];
 const DATA_VIEWS = ["graphs", "commits", "config"];
 const REMEMBER_KEY = "viewQueries";
 /**
@@ -42,7 +42,7 @@ export function parseHash(hash) {
   const queryString = questionMark === -1 ? "" : raw.slice(questionMark + 1);
   const segment = path.replace(/^\/+/, "").replace(/\/+$/, "");
   let view = null;
-  if (segment === "" || segment === "upload") view = "upload";
+  if (segment === "") view = "graphs";
   else if (VIEWS.includes(segment)) view = segment;
   /** @type {Record<string, string>} */
   const query = {};
@@ -58,20 +58,20 @@ export function parseHash(hash) {
  * @returns {string} The hash, including the leading `#/`.
  */
 export function buildHash(view, query = {}) {
-  const path = view === "upload" ? "/" : `/${view}`;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== "") params.set(key, value);
   }
   const queryString = params.toString();
-  return `#${path}${queryString === "" ? "" : `?${queryString}`}`;
+  return `#/${view}${queryString === "" ? "" : `?${queryString}`}`;
 }
 
 /**
  * Register the `router` store and start listening to hash changes.
  *
- * Unknown paths redirect to `/`. When `hasData` returns false, the data views
- * (graphs, commits, config) redirect to upload.
+ * Unknown paths redirect to `/`, which is the graphs view. When `hasData`
+ * returns false, the data views (graphs, commits, config) show the `nodata`
+ * view instead, leaving the URL as it is.
  * @param {import('alpinejs').Alpine} Alpine - The Alpine instance.
  * @param {() => boolean} hasData - Whether a dataset is loaded.
  * @param {(prefix: string) => string | null} datasetKey - A localStorage key
@@ -80,7 +80,7 @@ export function buildHash(view, query = {}) {
  */
 export function startRouter(Alpine, hasData, datasetKey) {
   Alpine.store("router", {
-    view: "upload",
+    view: "graphs",
     /** @type {Record<string, string>} */
     query: {},
     /**
@@ -161,7 +161,8 @@ export function startRouter(Alpine, hasData, datasetKey) {
       return;
     }
     if (DATA_VIEWS.includes(view) && !hasData()) {
-      location.hash = "#/";
+      store.view = "nodata";
+      store.query = query;
       return;
     }
     const saved = remembered[view] ?? readKept(view);

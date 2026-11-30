@@ -5,8 +5,8 @@ time, per-author and per-file-type summaries, and a browsable commit list, with
 configurable aliases, file filters and exclusions. See the [root README](../README.md)
 for how to run it.
 
-Everything runs client-side. Data is stored only in the browser (IndexedDB) and can be
-removed with the "Clear data" button on the upload page.
+Everything runs locally. The CLI opens the app with `?data=` pointing at the JSON it just
+wrote, and the app keeps nothing in the browser beyond your settings.
 
 ## Running
 
@@ -19,8 +19,9 @@ npm install
 npm run dev
 ```
 
-and open http://localhost:3000. Load data by dropping a JSON file written by the CLI on
-the upload page, or with the "Load sample" button (`samples/smol-gitstat-web.json`).
+and open http://localhost:3000/?data=path/to/gitstat.json, with the path relative to this
+folder. Without `?data=` there is nothing to show. The tests use
+`?data=tests/fixtures/small.json`.
 
 ## Developing
 

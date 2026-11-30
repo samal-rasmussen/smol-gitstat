@@ -29,15 +29,17 @@ something here wrong, correct it in the same commit.
 ## How the parts fit
 
 ```
-JSON file ─▶ dataset.js (plain module) ─▶ compute/extend.js ─▶ ExtendedCommit[]
-                  ▲                             ▲                    │
-          IndexedDB (db.js)            $store.config (effect)        ▼
+?data= URL ─▶ dataset.js (plain module) ─▶ compute/extend.js ─▶ ExtendedCommit[]
+                                                ▲                    │
+                                       $store.config (effect)        ▼
                                                         views: filter ─▶ group ─▶ series ─▶ charts
 ```
 
 - `js/app.js` boots: it registers everything, loads the dataset from the `?data=` URL the
-  CLI opens (or else from IndexedDB), and only then starts the router and Alpine, so the
-  first render already knows whether data exists.
+  CLI opens, and only then starts the router and Alpine, so the first render already knows
+  whether data exists. The app is only ever run by the CLI, never hosted, so `?data=` is
+  the only way in: there is no upload page and nothing is stored in the browser. Without
+  data, the data views show the `nodata` view.
 - The router is hash-based so the static server needs no routes. Each route is a **view**:
   an HTML file in `views/` that the `x-view` directive fetches and injects, backed by a
   component registered from `js/views/`.
@@ -86,7 +88,7 @@ The config store is the other half:
 
 | What                       | Where                              | Why                                                                  |
 | -------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| The dataset                | IndexedDB, one record              | Structured clone is faster than re-parsing text and has no size cap  |
+| The dataset                | Memory, fetched from `?data=`      | The parameter stays in the URL, so a reload fetches it again         |
 | Config                     | localStorage, per dataset          | Every CLI run serves the same origin, so one key would mix up repos  |
 | View settings              | The URL hash query                 | The URL is the source of truth, so a chart can be bookmarked         |
 | Last query per view        | sessionStorage                     | Settings survive navigating away and back                            |
@@ -178,7 +180,7 @@ after a control change 2–8 ms. What keeps it there:
   `escapeHtml` and assigned to `tbody.innerHTML`, with one delegated listener where rows
   are interactive. `x-for` is fine for bounded lists such as one page of commits.
 - No web workers. If parsing ever has to leave the main thread, `JSON.parse` in a worker
-  is a contained change to the upload view.
+  is a contained change to the load in `js/app.js`.
 
 ## Styling
 
@@ -217,9 +219,8 @@ run them either.
   positional globs, where a `!` prefix excludes. It also formats this file.
 - Unit tests run only on `tests/fixtures/small.json`, never on real histories, so the
   expected values are known. Extend the fixture when a case is missing.
-- `samples/smol-gitstat-web.json` is the "Load sample" data. It is generated output: never
-  hand-edit or reformat it.
-- For checking views by hand, keep realistic data in `samples/local/` (gitignored).
+- For checking views by hand, keep realistic data in `samples/local/` (gitignored) and
+  open it with `npm run dev` at http://localhost:3000/?data=samples/local/alpine.json.
   Generate it from a **full** clone; the CLI effectively hangs on a partial one (see the
   root `AGENTS.md`).
 

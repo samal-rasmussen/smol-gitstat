@@ -40,12 +40,10 @@ export function getCommits() {
  * Set the dataset. Deriving from it is left to the config effect, which
  * `useConfigFor` triggers.
  * @param {GitStatData} data
- * @param {number} sizeBytes - Byte size of the JSON text the data came from.
  * @returns {void}
  */
-export function load(data, sizeBytes) {
+export function load(data) {
   raw = data;
-  appStore().sizeBytes = sizeBytes;
 }
 
 /**
@@ -60,27 +58,9 @@ export function rebuild(config) {
   const names = raw.projects.map((project) => project.name);
   const shortName = names.length === 1 ? names[0] : `${names.length} projects`;
   const app = appStore();
-  app.projectName = names.join(", ");
   app.commitCount = commits.length;
   app.firstTime = commits.length === 0 ? 0 : commits[0].time;
   app.lastTime = commits.length === 0 ? 0 : commits[commits.length - 1].time;
   app.summary = `${shortName} · ${commits.length.toLocaleString()} commits`;
-  app.dataVersion++;
-}
-
-/**
- * Drop the dataset and reset the `$store.app` values.
- * @returns {void}
- */
-export function clear() {
-  raw = null;
-  commits = [];
-  const app = appStore();
-  app.projectName = "";
-  app.commitCount = 0;
-  app.firstTime = 0;
-  app.lastTime = 0;
-  app.sizeBytes = 0;
-  app.summary = "";
   app.dataVersion++;
 }

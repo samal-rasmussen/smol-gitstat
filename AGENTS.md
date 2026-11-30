@@ -54,7 +54,7 @@ boot.
 - **The JSON format is a contract.** The frontend reads it, and users keep old
   files and load them again later. So far the format has only grown and the
   frontend still reads older files; keep it that way. A format change touches
-  the CLI, the frontend, and the frontend's test fixture and sample. The
+  the CLI, the frontend, and the frontend's test fixture. The
   format is described under "The JSON format" below.
 - **The frontend is served as-is from the installed package.** Nothing is
   built between `web/` and what users run, which is why the frontend has to
