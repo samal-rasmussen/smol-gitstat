@@ -62,9 +62,9 @@ function dayString(ms) {
 export function registerGraphsView(Alpine) {
   /** @returns {AppStore} */
   const app = () => /** @type {AppStore} */ (Alpine.store("app"));
-  /** @returns {{ query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */
+  /** @returns {{ view: string, query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */
   const router = () =>
-    /** @type {{ query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */ (
+    /** @type {{ view: string, query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */ (
       Alpine.store("router")
     );
 
@@ -81,7 +81,11 @@ export function registerGraphsView(Alpine) {
 
     init() {
       this.$watch("$store.app.dataVersion", () => this.sync());
-      this.$watch("$store.router.query", () => this.sync());
+      // The router updates the query a tick before x-view swaps this view
+      // out; skip the query of the view being navigated to.
+      this.$watch("$store.router.query", () => {
+        if (router().view === "graphs") this.sync();
+      });
       // The canvases register their refs after this init runs.
       this.$nextTick(() => this.sync());
     },

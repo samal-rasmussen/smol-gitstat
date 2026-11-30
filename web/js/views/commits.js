@@ -16,9 +16,9 @@ const PAGE_SIZES = ["20", "50", "100"];
 export function registerCommitsView(Alpine) {
   /** @returns {ConfigStore} */
   const config = () => /** @type {ConfigStore} */ (Alpine.store("config"));
-  /** @returns {{ query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */
+  /** @returns {{ view: string, query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */
   const router = () =>
-    /** @type {{ query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */ (
+    /** @type {{ view: string, query: Record<string, string>, setQuery: (patch: Record<string, string>) => void }} */ (
       Alpine.store("router")
     );
   Alpine.data("commitsView", () => ({
@@ -35,7 +35,11 @@ export function registerCommitsView(Alpine) {
 
     init() {
       this.$watch("$store.app.dataVersion", () => this.sync());
-      this.$watch("$store.router.query", () => this.sync());
+      // The router updates the query a tick before x-view swaps this view
+      // out; skip the query of the view being navigated to.
+      this.$watch("$store.router.query", () => {
+        if (router().view === "commits") this.sync();
+      });
       this.sync();
     },
     /**

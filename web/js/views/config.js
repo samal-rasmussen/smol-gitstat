@@ -50,7 +50,7 @@ export function registerConfigView(Alpine) {
     init() {
       this.sync();
       // Any config change rebuilds the dataset and bumps dataVersion, so one
-      // watcher refreshes the whole form, the author table included.
+      // watcher refreshes the whole form, the author table's inputs included.
       this.$watch("$store.app.dataVersion", () => this.sync());
       this.$nextTick(() => this.renderAuthors());
     },
@@ -60,7 +60,7 @@ export function registerConfigView(Alpine) {
       this.excludeText = store.excludeFilePatterns.join("\n");
       this.invalidInclude = compilePatterns(store.includeFilePatterns).invalid.join(", ");
       this.invalidExclude = compilePatterns(store.excludeFilePatterns).invalid.join(", ");
-      if (this.$refs.authors !== undefined) this.renderAuthors();
+      if (this.$refs.authors !== undefined) this.syncAuthors();
     },
     setIncludePatterns() {
       config().includeFilePatterns = toPatterns(this.includeText);
@@ -78,13 +78,13 @@ export function registerConfigView(Alpine) {
     },
     /**
      * The author table is one row per raw name in a dataset that can hold
-     * hundreds of authors, far too many for x-for; it renders as an
-     * innerHTML swap with one delegated change listener.
+     * hundreds of authors, far too many for x-for; the rows render once as an
+     * innerHTML swap with one delegated change listener. Config changes only
+     * update the inputs in place (`syncAuthors`), so focus survives editing.
      */
     renderAuthors() {
       const raw = dataset.getRaw();
       if (raw === null) return;
-      const store = config();
       /** @type {Map<string, number>} */
       const counts = new Map();
       for (const project of raw.projects) {
@@ -93,21 +93,33 @@ export function registerConfigView(Alpine) {
         }
       }
       const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-      const excluded = new Set(store.excludeAuthors);
       const tbody = /** @type {HTMLElement} */ (this.$refs.authors);
       tbody.innerHTML = rows
-        .map(([name, count]) => {
-          const alias = store.aliases[name] ?? "";
-          const checked = excluded.has(alias === "" ? name : alias) ? " checked" : "";
-          return (
+        .map(
+          ([name, count]) =>
             `<tr><td>${escapeHtml(name)}</td><td class="num">${count.toLocaleString()}</td>` +
-            `<td><input type="text" list="known-authors" data-kind="alias" data-raw="${escapeHtml(name)}" value="${escapeHtml(alias)}"></td>` +
-            `<td><input type="checkbox" data-kind="exclude" data-raw="${escapeHtml(name)}"${checked}></td></tr>`
-          );
-        })
+            `<td><input type="text" list="known-authors" data-kind="alias" data-raw="${escapeHtml(name)}"></td>` +
+            `<td><input type="checkbox" data-kind="exclude" data-raw="${escapeHtml(name)}"></td></tr>`,
+        )
         .join("");
-      const known = new Set(counts.keys());
-      for (const target of Object.values(store.aliases)) known.add(target);
+      this.syncAuthors();
+    },
+    /** Set the author table's inputs and the known-authors list from the config. */
+    syncAuthors() {
+      const store = config();
+      const excluded = new Set(store.excludeAuthors);
+      const known = new Set(Object.values(store.aliases));
+      const tbody = /** @type {HTMLElement} */ (this.$refs.authors);
+      for (const input of tbody.querySelectorAll("input")) {
+        const raw = input.dataset.raw ?? "";
+        const alias = store.aliases[raw] ?? "";
+        if (input.dataset.kind === "alias") {
+          known.add(raw);
+          if (input.value !== alias) input.value = alias;
+        } else {
+          input.checked = excluded.has(alias === "" ? raw : alias);
+        }
+      }
       const datalist = /** @type {HTMLElement} */ (this.$refs.knownAuthors);
       datalist.innerHTML = [...known]
         .sort()

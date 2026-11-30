@@ -44,3 +44,14 @@ test("config is kept per dataset", async ({ page }) => {
   await page.getByRole("button", { name: "Go to graphs" }).click();
   await expect(page.locator("tbody tr td:first-child")).toHaveText(["Alice", "Bob"]);
 });
+
+test("Tab moves to the next alias after editing one", async ({ page }) => {
+  await uploadFixture(page);
+  await page.getByRole("link", { name: "Config" }).click();
+  const aliases = page.locator('input[data-kind="alias"]');
+  await aliases.nth(0).fill("Zed");
+  await aliases.nth(0).press("Tab");
+  await expect(page.locator('input[data-kind="exclude"]').nth(0)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(aliases.nth(1)).toBeFocused();
+});
