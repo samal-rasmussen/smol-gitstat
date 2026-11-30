@@ -205,6 +205,11 @@ without rewriting the URL; only user changes write to it. Changing sort or page 
 resets the page parameter. The router remembers each view's last query in sessionStorage
 and restores it when a bare view hash (a nav link) is opened, so settings survive
 navigating away and back within the session; a URL that carries parameters always wins.
+When the session has nothing for a view (a new tab, so every CLI run), it falls back to
+that view's `KEPT` parameters (`agg`, `by`, `unit`; `sort`, `per`), stored per dataset in
+localStorage under `view:<view>:` plus the dataset's sorted project names. Dates and the
+page are not kept, so a new run shows its new commits. Only navigation restores; a
+`setQuery` that empties the query leaves it empty.
 
 ## Compute pipeline (`js/compute/`)
 

@@ -9,6 +9,12 @@
 const VIEWS = ["upload", "graphs", "commits", "config", "about"];
 const DATA_VIEWS = ["graphs", "commits", "config"];
 const REMEMBER_KEY = "viewQueries";
+/**
+ * The parameters kept across sessions, per view and dataset. Dates and the
+ * page are left out: they would hide new commits on the next run.
+ * @type {Record<string, string[]>}
+ */
+const KEPT = { graphs: ["agg", "by", "unit"], commits: ["sort", "per"] };
 
 /**
  * The per-view queries remembered in this browser session.
@@ -68,9 +74,11 @@ export function buildHash(view, query = {}) {
  * (graphs, commits, config) redirect to upload.
  * @param {import('alpinejs').Alpine} Alpine - The Alpine instance.
  * @param {() => boolean} hasData - Whether a dataset is loaded.
+ * @param {(prefix: string) => string | null} datasetKey - A localStorage key
+ *   scoped to the current dataset, or null before one is loaded.
  * @returns {void}
  */
-export function startRouter(Alpine, hasData) {
+export function startRouter(Alpine, hasData, datasetKey) {
   Alpine.store("router", {
     view: "upload",
     /** @type {Record<string, string>} */
@@ -90,7 +98,7 @@ export function startRouter(Alpine, hasData) {
     setQuery(patch) {
       const query = { ...store.query, ...patch };
       history.replaceState(null, "", buildHash(store.view, query));
-      apply();
+      apply(false);
     },
   });
   // Reads and writes go through the reactive proxy that Alpine.store returns;
@@ -101,11 +109,52 @@ export function startRouter(Alpine, hasData) {
 
   // The last query seen per view, kept for the browser session: a bare view
   // hash (the nav links) restores where the user left off, while a new tab
-  // starts from defaults. The URL stays the source of truth — this only fills
-  // in a query where the URL carries none.
+  // starts from the `KEPT` parameters stored for the dataset. The URL stays
+  // the source of truth — this only fills in a query where the URL carries
+  // none.
   const remembered = loadRemembered();
 
-  function apply() {
+  /**
+   * The kept parameters stored for a view and the current dataset.
+   * @param {string} view
+   * @returns {Record<string, string> | undefined}
+   */
+  function readKept(view) {
+    const key = datasetKey(`view:${view}`);
+    if (key === null) return undefined;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) ?? "null");
+      return typeof parsed === "object" && parsed !== null ? parsed : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Store a view's kept parameters for the current dataset.
+   * @param {string} view
+   * @param {Record<string, string>} query
+   */
+  function writeKept(view, query) {
+    const kept = KEPT[view];
+    const key = datasetKey(`view:${view}`);
+    if (kept === undefined || key === null) return;
+    /** @type {Record<string, string>} */
+    const values = {};
+    for (const name of kept) if (query[name] !== undefined) values[name] = query[name];
+    try {
+      localStorage.setItem(key, JSON.stringify(values));
+    } catch {
+      // Storage unavailable; restoring is a convenience only.
+    }
+  }
+
+  /**
+   * Read the hash into the store. Navigation (`restore`) fills an empty query
+   * from memory; `setQuery` does not, so clearing the last parameter sticks.
+   * @param {boolean} [restore]
+   */
+  function apply(restore = true) {
     let { view, query } = parseHash(location.hash);
     if (view === null) {
       location.hash = "#/";
@@ -115,8 +164,13 @@ export function startRouter(Alpine, hasData) {
       location.hash = "#/";
       return;
     }
-    const saved = remembered[view];
-    if (Object.keys(query).length === 0 && saved !== undefined && Object.keys(saved).length > 0) {
+    const saved = remembered[view] ?? readKept(view);
+    if (
+      restore &&
+      Object.keys(query).length === 0 &&
+      saved !== undefined &&
+      Object.keys(saved).length > 0
+    ) {
       query = saved;
       history.replaceState(null, "", buildHash(view, query));
     } else {
@@ -126,11 +180,12 @@ export function startRouter(Alpine, hasData) {
       } catch {
         // Storage unavailable; restoring is a convenience only.
       }
+      writeKept(view, query);
     }
     store.view = view;
     store.query = query;
   }
 
-  window.addEventListener("hashchange", apply);
+  window.addEventListener("hashchange", () => apply());
   apply();
 }

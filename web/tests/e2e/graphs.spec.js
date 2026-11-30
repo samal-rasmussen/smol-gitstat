@@ -22,3 +22,15 @@ test("navigating away and back restores the view settings", async ({ page }) => 
   await page.getByRole("link", { name: "Graphs" }).click();
   await expect(page).toHaveURL(/by=filetype/);
 });
+
+test("a new tab restores the kept settings but not the dates", async ({ context, page }) => {
+  await uploadFixture(page);
+  await page.getByRole("link", { name: "Graphs" }).click();
+  await page.getByLabel("Group by").selectOption("filetype");
+  await page.getByLabel("From").fill("2020-12-29");
+  await expect(page).toHaveURL(/by=filetype.*from=2020-12-29/);
+  const tab = await context.newPage();
+  await tab.goto("/#/graphs");
+  await expect(tab).toHaveURL(/by=filetype/);
+  await expect(tab).not.toHaveURL(/from=/);
+});

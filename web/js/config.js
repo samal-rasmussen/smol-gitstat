@@ -8,8 +8,20 @@
 import Alpine from "../vendor/alpine.esm.js";
 import * as dataset from "./dataset.js";
 
-/** @type {string | null} */
-let storageKey = null;
+/**
+ * The current dataset's sorted project names as JSON, once one is loaded.
+ * @type {string | null}
+ */
+let datasetId = null;
+
+/**
+ * A localStorage key scoped to the current dataset.
+ * @param {string} prefix
+ * @returns {string | null} The key, or null before a dataset is loaded.
+ */
+export function datasetKey(prefix) {
+  return datasetId === null ? null : `${prefix}:${datasetId}`;
+}
 
 /** @type {Readonly<Config>} */
 export const DEFAULTS = Object.freeze({
@@ -52,7 +64,8 @@ function configStore() {
 function readStored() {
   const merged = clone(DEFAULTS);
   try {
-    const text = storageKey === null ? null : localStorage.getItem(storageKey);
+    const key = datasetKey("config");
+    const text = key === null ? null : localStorage.getItem(key);
     if (text === null) return merged;
     const parsed = /** @type {Record<string, unknown>} */ (JSON.parse(text));
     if (typeof parsed !== "object" || parsed === null) return merged;
@@ -75,7 +88,7 @@ function readStored() {
  */
 export function useConfigFor(data) {
   const names = data.projects.map((project) => project.name).sort();
-  storageKey = `config:${JSON.stringify(names)}`;
+  datasetId = JSON.stringify(names);
   Object.assign(configStore(), readStored());
 }
 
@@ -95,7 +108,8 @@ export function registerConfigStore() {
   Alpine.effect(() => {
     // Cloning reads every field, so the effect tracks all of them.
     const config = clone(store);
-    if (storageKey !== null) localStorage.setItem(storageKey, JSON.stringify(config));
+    const key = datasetKey("config");
+    if (key !== null) localStorage.setItem(key, JSON.stringify(config));
     dataset.rebuild(config);
   });
 }

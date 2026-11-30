@@ -6,7 +6,7 @@
  * `start()` so the first render already knows whether data exists.
  */
 import Alpine from "../vendor/alpine.esm.js";
-import { registerConfigStore, useConfigFor } from "./config.js";
+import { datasetKey, registerConfigStore, useConfigFor } from "./config.js";
 import * as dataset from "./dataset.js";
 import * as db from "./db.js";
 import { startRouter } from "./router.js";
@@ -72,6 +72,6 @@ if (!dataset.hasData()) {
 // Let the config effect rebuild the dataset before the first render.
 await Alpine.nextTick();
 
-startRouter(Alpine, dataset.hasData);
+startRouter(Alpine, dataset.hasData, datasetKey);
 
 Alpine.start();
