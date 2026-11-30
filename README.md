@@ -21,5 +21,5 @@ To only generate the JSON, pass `--no-serve`.
 -   `--author-date`: use the author date as the commit date. By default commits are dated by commit date, which for long-lived branches reflects when the branch was merged rather than when the work was done. Author dates preserve when the work actually happened.
 -   `--no-serve`: only write the JSON file; do not start the web frontend
 -   `--no-open`: start the web frontend but do not open the browser
--   `-p, --port <n>`: port to serve on (default: 7070, or the next free port after it when it is taken). The frontend keeps its settings (aliases, filters) per port, so a fixed port keeps them between runs.
+-   `-p, --port <n>`: port to serve on (default: 7070, or the next free port after it when it is taken). The frontend keeps its settings (aliases, filters) per project name, whichever port it runs on.
 -   `-h, --help`: show help

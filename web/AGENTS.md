@@ -59,7 +59,7 @@ js/
   view.js             x-view directive: fetch, cache and inject views/*.html
   db.js               IndexedDB get/set/clear for the dataset
   dataset.js          non-reactive holder for raw data and extended commits
-  config.js           config store, defaults, localStorage persistence
+  config.js           config store, defaults, per-dataset localStorage persistence
   compute/            pure functions, no DOM, no Alpine (Node-testable):
                       extend.js, group.js, aggregate.js, series.js, time.js
   charts/             palette.js, line.js, pie.js
@@ -81,7 +81,7 @@ markup, if it ever exists, goes in `partials/`.
 ## How it runs
 
 **Boot** (`js/app.js`): register the `x-view` directive, the `app`, `router` and `config`
-stores and the view components; load the persisted config from localStorage; if the URL
+stores and the view components (config starts at the defaults); if the URL
 has `?data=<url>`, fetch and import that dataset (replacing the stored one), then drop the
 parameter with `history.replaceState` so a reload restores from IndexedDB; otherwise open
 IndexedDB and, if a dataset is stored, load it; start the router; `Alpine.start()`. A
@@ -168,7 +168,7 @@ configured date basis so sorting, filtering and bucketing never re-parse strings
 **The reactivity boundary — the most important rule in the codebase.** Alpine stores and
 `x-data` objects are deep reactive proxies; wrapping tens of thousands of commits would
 make every access slow. Therefore `js/dataset.js` is a plain module, not a store: it holds
-`raw` and `commits` in module-level variables behind `load(data, sizeBytes, config)`,
+`raw` and `commits` in module-level variables behind `load(data, sizeBytes)`,
 `rebuild(config)`, `clear()` and getters. `$store.app` holds only small derived values —
 `dataVersion` (bumped on load, clear and rebuild), `projectName`, `commitCount`,
 `firstTime`, `lastTime`, `sizeBytes`, `summary`. View components read the dataset through
@@ -177,12 +177,17 @@ assign only small derived results to their own reactive state. Never put bulk da
 store or `x-data`.
 
 **Config** (`js/config.js`): `$store.config` is the `Config` shape (see `js/types.d.ts`)
-plus `save()`/`reset()`. On startup the value in `localStorage['config']` is merged over
-the defaults (unknown keys dropped, unreadable storage → defaults). An `Alpine.effect`
+plus `reset()`. Config is kept per dataset, because every CLI run serves the same origin:
+the localStorage key is `config:` plus the sorted project names as JSON, e.g.
+`config:["smol-gitstat"]`. Both load paths (`importText` and the IndexedDB restore at boot)
+call `dataset.load` and then `useConfigFor(data)`, which merges that key over the defaults
+(unknown keys dropped, unreadable storage → defaults) into the store. An `Alpine.effect`
 clones the store on every change — the clone reads every field, which is what makes the
-effect track them all — writes localStorage and runs `dataset.rebuild(config)`. Mutate
-config only through the `Alpine.store('config')` proxy, never a captured plain reference,
-or the effect won't re-run.
+effect track them all — writes it under the current key and runs `dataset.rebuild(config)`.
+The effect is the only place the dataset is rebuilt: `dataset.load` only sets `raw`, and
+the store switch always triggers the effect because it assigns new arrays. Boot awaits
+`Alpine.nextTick()` so that rebuild lands before the first render. Mutate config only through the `Alpine.store('config')` proxy,
+never a captured plain reference, or the effect won't re-run.
 
 **Dataset persistence** (`js/db.js`): one IndexedDB database, one object store, one key.
 The record is `{ data, sizeBytes }`, stored by structured clone — faster than re-parsing

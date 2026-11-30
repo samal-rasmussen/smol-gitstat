@@ -37,16 +37,15 @@ export function getCommits() {
 }
 
 /**
- * Load a dataset and derive everything from it.
+ * Set the dataset. Deriving from it is left to the config effect, which
+ * `useConfigFor` triggers.
  * @param {GitStatData} data
  * @param {number} sizeBytes - Byte size of the JSON text the data came from.
- * @param {Config} config
  * @returns {void}
  */
-export function load(data, sizeBytes, config) {
+export function load(data, sizeBytes) {
   raw = data;
   appStore().sizeBytes = sizeBytes;
-  rebuild(config);
 }
 
 /**

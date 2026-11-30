@@ -1,13 +1,15 @@
 /**
- * The config store: the `Config` shape plus `save()` and
- * `reset()`. On startup the value stored in `localStorage['config']` is merged
- * over the defaults so new keys get defaults. An `Alpine.effect` serialises
- * the store on every change and re-runs `dataset.rebuild`.
+ * The config store: the `Config` shape plus `reset()`. Config is stored per
+ * dataset, under `config:` plus its sorted project names. `useConfigFor(data)`
+ * merges that dataset's stored value over the defaults so new keys get
+ * defaults. An `Alpine.effect` serialises the store on every change and
+ * re-runs `dataset.rebuild`; it is the only place the dataset is rebuilt.
  */
 import Alpine from "../vendor/alpine.esm.js";
 import * as dataset from "./dataset.js";
 
-const STORAGE_KEY = "config";
+/** @type {string | null} */
+let storageKey = null;
 
 /** @type {Readonly<Config>} */
 export const DEFAULTS = Object.freeze({
@@ -43,14 +45,6 @@ function configStore() {
 }
 
 /**
- * A plain snapshot of the current config, for `extendCommits` and friends.
- * @returns {Config}
- */
-export function snapshot() {
-  return clone(configStore());
-}
-
-/**
  * The stored config merged over the defaults. Unknown keys are dropped and
  * unreadable storage falls back to the defaults.
  * @returns {Config}
@@ -58,7 +52,7 @@ export function snapshot() {
 function readStored() {
   const merged = clone(DEFAULTS);
   try {
-    const text = localStorage.getItem(STORAGE_KEY);
+    const text = storageKey === null ? null : localStorage.getItem(storageKey);
     if (text === null) return merged;
     const parsed = /** @type {Record<string, unknown>} */ (JSON.parse(text));
     if (typeof parsed !== "object" || parsed === null) return merged;
@@ -73,16 +67,25 @@ function readStored() {
 }
 
 /**
+ * Switch `$store.config` to a dataset's stored config. Call it after
+ * `dataset.load`: the assigned arrays are always new, so this always triggers
+ * the effect, which does the one rebuild.
+ * @param {GitStatData} data
+ * @returns {void}
+ */
+export function useConfigFor(data) {
+  const names = data.projects.map((project) => project.name).sort();
+  storageKey = `config:${JSON.stringify(names)}`;
+  Object.assign(configStore(), readStored());
+}
+
+/**
  * Register `$store.config` and start persisting it (boot step 3).
  * @returns {void}
  */
 export function registerConfigStore() {
-  Alpine.store(STORAGE_KEY, {
+  Alpine.store("config", {
     ...readStored(),
-    /** @this {ConfigStore} */
-    save() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clone(this)));
-    },
     /** @this {ConfigStore} */
     reset() {
       Object.assign(this, clone(DEFAULTS));
@@ -92,7 +95,7 @@ export function registerConfigStore() {
   Alpine.effect(() => {
     // Cloning reads every field, so the effect tracks all of them.
     const config = clone(store);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    if (storageKey !== null) localStorage.setItem(storageKey, JSON.stringify(config));
     dataset.rebuild(config);
   });
 }

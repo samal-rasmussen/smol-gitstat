@@ -1,12 +1,12 @@
 /**
  * Boot sequence: register the `x-view` directive, the stores and
- * the view components, load the persisted config, load the dataset from a
- * `?data=` URL or else IndexedDB, start the router, then start Alpine. The
- * dataset load is awaited before `start()` so the first render already knows
- * whether data exists.
+ * the view components, load the dataset from a `?data=` URL or else
+ * IndexedDB (switching the config store to that dataset's stored config),
+ * start the router, then start Alpine. The dataset load is awaited before
+ * `start()` so the first render already knows whether data exists.
  */
 import Alpine from "../vendor/alpine.esm.js";
-import { registerConfigStore, snapshot } from "./config.js";
+import { registerConfigStore, useConfigFor } from "./config.js";
 import * as dataset from "./dataset.js";
 import * as db from "./db.js";
 import { startRouter } from "./router.js";
@@ -63,8 +63,14 @@ if (dataUrl !== null) {
 
 if (!dataset.hasData()) {
   const record = await db.get();
-  if (record !== null) dataset.load(record.data, record.sizeBytes, snapshot());
+  if (record !== null) {
+    dataset.load(record.data, record.sizeBytes);
+    useConfigFor(record.data);
+  }
 }
+
+// Let the config effect rebuild the dataset before the first render.
+await Alpine.nextTick();
 
 startRouter(Alpine, dataset.hasData);
 

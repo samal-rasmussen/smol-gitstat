@@ -15,7 +15,6 @@ interface AppStore {
 
 /** `$store.config`: the `Config` shape plus its actions. */
 interface ConfigStore extends Config {
-  save(): void;
   reset(): void;
 }
 

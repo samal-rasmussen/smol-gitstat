@@ -4,7 +4,7 @@
  * loaded-data card.
  */
 import { isoDate } from "../compute/time.js";
-import { snapshot } from "../config.js";
+import { useConfigFor } from "../config.js";
 import * as dataset from "../dataset.js";
 import * as db from "../db.js";
 
@@ -58,7 +58,8 @@ export async function importText(text) {
   if (problem !== null) throw new Error(problem);
   const data = /** @type {GitStatData} */ (parsed);
   const sizeBytes = new TextEncoder().encode(text).byteLength;
-  dataset.load(data, sizeBytes, snapshot());
+  dataset.load(data, sizeBytes);
+  useConfigFor(data);
   await db.set({ data, sizeBytes });
 }
 
