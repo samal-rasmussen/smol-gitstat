@@ -7,7 +7,7 @@
  */
 
 /** @type {TimeUnit[]} Finest first, for autoUnit. */
-const UNITS = ["day", "week", "month", "year"];
+const UNITS = ["day", "week", "month", "quarter", "half", "year"];
 
 /**
  * The start of the unit containing `ms`, at local midnight.
@@ -27,6 +27,12 @@ export function startOf(ms, unit) {
       break;
     case "month":
       d.setDate(1);
+      break;
+    case "quarter":
+      d.setMonth(d.getMonth() - (d.getMonth() % 3), 1);
+      break;
+    case "half":
+      d.setMonth(d.getMonth() - (d.getMonth() % 6), 1);
       break;
     case "year":
       d.setMonth(0, 1);
@@ -53,6 +59,12 @@ export function add(ms, unit, n) {
       break;
     case "month":
       d.setMonth(d.getMonth() + n);
+      break;
+    case "quarter":
+      d.setMonth(d.getMonth() + n * 3);
+      break;
+    case "half":
+      d.setMonth(d.getMonth() + n * 6);
       break;
     case "year":
       d.setFullYear(d.getFullYear() + n);
@@ -91,7 +103,8 @@ export function isoDateTime(ms) {
 
 /**
  * A stable string key for the bucket containing `ms`: `2021-01-04` for days
- * and weeks (the Monday), `2021-01` for months, `2021` for years.
+ * and weeks (the Monday), `2021-01` for months, `2021-Q1` for quarters,
+ * `2021-H1` for half years, `2021` for years.
  * @param {number} ms
  * @param {TimeUnit} unit
  * @returns {string}
@@ -104,6 +117,10 @@ export function bucketKey(ms, unit) {
       return iso;
     case "month":
       return iso.slice(0, 7);
+    case "quarter":
+      return `${iso.slice(0, 4)}-Q${Math.floor(new Date(ms).getMonth() / 3) + 1}`;
+    case "half":
+      return `${iso.slice(0, 4)}-H${Math.floor(new Date(ms).getMonth() / 6) + 1}`;
     case "year":
       return iso.slice(0, 4);
   }
@@ -111,7 +128,8 @@ export function bucketKey(ms, unit) {
 
 /**
  * The label for the bucket containing `ms`: the ISO date of the bucket start,
- * shortened to the unit — identical to the bucket key.
+ * shortened to the unit, or the year and quarter or half — identical to the
+ * bucket key.
  * @param {number} ms
  * @param {TimeUnit} unit
  * @returns {string}

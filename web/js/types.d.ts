@@ -48,7 +48,7 @@ interface ExtendedCommit {
 
 type Aggregation = "commits" | "additions" | "deletions" | "mutations" | "difference";
 type GroupBy = "author" | "project" | "filetype";
-type TimeUnit = "day" | "week" | "month" | "year";
+type TimeUnit = "day" | "week" | "month" | "quarter" | "half" | "year";
 type DateBasis = "committer" | "author";
 
 interface Config {

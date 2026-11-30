@@ -14,7 +14,7 @@ import * as dataset from "../dataset.js";
 
 const AGGREGATIONS = ["commits", "additions", "deletions", "mutations", "difference"];
 const GROUP_BYS = ["author", "project", "filetype"];
-const UNITS = ["day", "week", "month", "year"];
+const UNITS = ["day", "week", "month", "quarter", "half", "year"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -127,7 +127,7 @@ export function registerGraphsView(Alpine) {
         return;
       }
       const unit = /** @type {TimeUnit} */ (this.unit === "" ? autoUnit(fromMs, toMs) : this.unit);
-      this.unitLabel = unit;
+      this.unitLabel = unit === "half" ? "half year" : unit;
       const aggregate = aggregator(/** @type {Aggregation} */ (this.agg));
       const periods = periodCount(fromMs, toMs, unit);
       const groups = totals(

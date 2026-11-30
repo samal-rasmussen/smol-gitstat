@@ -23,6 +23,8 @@ test("startOf truncates to local midnight of each unit", () => {
   assert.equal(startOf(ms, "day"), local(2021, 1, 6));
   assert.equal(startOf(ms, "week"), local(2021, 1, 4)); // Monday
   assert.equal(startOf(ms, "month"), local(2021, 1, 1));
+  assert.equal(startOf(ms, "quarter"), local(2021, 1, 1));
+  assert.equal(startOf(ms, "half"), local(2021, 1, 1));
   assert.equal(startOf(ms, "year"), local(2021, 1, 1));
 });
 
@@ -71,7 +73,21 @@ test("bucketKey formats per unit and buckets weeks by their Monday", () => {
   assert.equal(bucketKey(ms, "day"), "2021-01-06");
   assert.equal(bucketKey(ms, "week"), "2021-01-04");
   assert.equal(bucketKey(ms, "month"), "2021-01");
+  assert.equal(bucketKey(ms, "quarter"), "2021-Q1");
+  assert.equal(bucketKey(ms, "half"), "2021-H1");
   assert.equal(bucketKey(ms, "year"), "2021");
+});
+
+test("quarters and halves start on calendar boundaries and step by months", () => {
+  const ms = local(2021, 8, 17, 15);
+  assert.equal(startOf(ms, "quarter"), local(2021, 7, 1));
+  assert.equal(startOf(ms, "half"), local(2021, 7, 1));
+  assert.equal(startOf(local(2021, 6, 30, 23), "quarter"), local(2021, 4, 1));
+  assert.equal(startOf(local(2021, 6, 30, 23), "half"), local(2021, 1, 1));
+  assert.equal(bucketKey(ms, "quarter"), "2021-Q3");
+  assert.equal(bucketKey(ms, "half"), "2021-H2");
+  assert.equal(add(local(2021, 10, 1), "quarter", 1), local(2022, 1, 1));
+  assert.equal(add(local(2021, 7, 1), "half", 1), local(2022, 1, 1));
 });
 
 test("label formats the bucket start", () => {
@@ -86,6 +102,8 @@ test("periodCount is inclusive of both ends", () => {
   assert.equal(periodCount(local(2021, 1, 1), local(2021, 1, 7), "day"), 7);
   assert.equal(periodCount(local(2020, 12, 27), local(2021, 1, 4), "week"), 3);
   assert.equal(periodCount(local(2020, 12, 15), local(2021, 2, 3), "month"), 3);
+  assert.equal(periodCount(local(2020, 12, 15), local(2021, 7, 1), "quarter"), 4);
+  assert.equal(periodCount(local(2020, 12, 15), local(2021, 7, 1), "half"), 3);
   assert.equal(periodCount(local(2019, 6, 1), local(2021, 2, 1), "year"), 3);
   assert.equal(periodCount(local(2021, 1, 2), local(2021, 1, 1), "day"), 0);
 });
@@ -100,7 +118,9 @@ test("autoUnit picks the finest unit within the cap", () => {
   assert.equal(autoUnit(local(2021, 1, 1), local(2021, 2, 1)), "day"); // 32 days
   assert.equal(autoUnit(local(2021, 1, 1), local(2021, 12, 31)), "week"); // 365 days, 53 weeks
   assert.equal(autoUnit(local(2015, 1, 1), local(2021, 12, 31)), "month"); // 84 months
-  assert.equal(autoUnit(local(2000, 1, 1), local(2021, 12, 31)), "year");
+  assert.equal(autoUnit(local(2000, 1, 1), local(2021, 12, 31)), "quarter"); // 88 quarters
+  assert.equal(autoUnit(local(1980, 1, 1), local(2021, 12, 31)), "half"); // 84 halves
+  assert.equal(autoUnit(local(1950, 1, 1), local(2021, 12, 31)), "year");
   assert.equal(autoUnit(local(2021, 1, 1), local(2021, 1, 10), 5), "week"); // max override
   // Even over the cap, year is the coarsest we have.
   assert.equal(autoUnit(local(1800, 1, 1), local(2021, 1, 1), 100), "year");
