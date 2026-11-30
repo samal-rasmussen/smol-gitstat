@@ -29,17 +29,19 @@ something here wrong, correct it in the same commit.
 ## How the parts fit
 
 ```
-?data= URL ─▶ dataset.js (plain module) ─▶ compute/extend.js ─▶ ExtendedCommit[]
+JSON URL ─▶ dataset.js (plain module) ─▶ compute/extend.js ─▶ ExtendedCommit[]
                                                 ▲                    │
                                        $store.config (effect)        ▼
                                                         views: filter ─▶ group ─▶ series ─▶ charts
 ```
 
-- `js/app.js` boots: it registers everything, loads the dataset from the `?data=` URL the
-  CLI opens, and only then starts the router and Alpine, so the first render already knows
-  whether data exists. The app is only ever run by the CLI, never hosted, so `?data=` is
-  the only way in: there is no upload page and nothing is stored in the browser. Without
-  data, the data views show the `nodata` view.
+- `js/app.js` boots: it registers everything, loads the dataset, and only then starts the
+  router and Alpine, so the first render already knows whether data exists. The dataset
+  comes from `gitstat_result.json` next to the page, where the CLI serves it. The dev
+  server and the tests have no such file and pass `?data=<url>` to pick one instead; a
+  404 on the default path means no data, while a failing `?data=` URL is an error. The
+  app is only ever run by the CLI, never hosted, so there is no upload page and nothing is
+  stored in the browser. Without data, the data views show the `nodata` view.
 - The router is hash-based so the static server needs no routes. Each route is a **view**:
   an HTML file in `views/` that the `x-view` directive fetches and injects, backed by a
   component registered from `js/views/`.
@@ -88,7 +90,7 @@ The config store is the other half:
 
 | What                       | Where                              | Why                                                                  |
 | -------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| The dataset                | Memory, fetched from `?data=`      | The parameter stays in the URL, so a reload fetches it again         |
+| The dataset                | Memory, fetched on boot            | A reload fetches it again from the same URL                          |
 | Config                     | localStorage, per dataset          | Every CLI run serves the same origin, so one key would mix up repos  |
 | View settings              | The URL hash query                 | The URL is the source of truth, so a chart can be bookmarked         |
 | Last query per view        | sessionStorage                     | Settings survive navigating away and back                            |

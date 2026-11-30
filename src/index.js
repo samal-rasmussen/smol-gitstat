@@ -37,7 +37,10 @@ const BODY_END = "------------------------ body end ------------------------";
 const DEFAULT_PORT = 7070;
 /** How many ports after the default to try when it is taken. */
 const PORT_ATTEMPTS = 10;
-/** The URL path the generated JSON is served at, next to the web frontend. */
+/**
+ * The URL path the generated JSON is served at, next to the web frontend. The
+ * frontend fetches it by this name (`DEFAULT_DATA_URL` in web/js/app.js).
+ */
 const DATA_URL_PATH = "/gitstat_result.json";
 const WEB_DIR = fileURLToPath(new URL("../web", import.meta.url));
 
@@ -393,9 +396,9 @@ function createProgress() {
 }
 
 /**
- * Serves the web frontend and the generated JSON on localhost. The page is
- * opened with `?data=` pointing at the JSON, which makes the frontend load it
- * on boot. Keeps running until the process is interrupted.
+ * Serves the web frontend and the generated JSON on localhost. The frontend
+ * fetches the JSON from `DATA_URL_PATH` on boot. Keeps running until the
+ * process is interrupted.
  *
  * @param {CliOptions} cliOptions
  * @returns {Promise<void>}
@@ -426,7 +429,7 @@ async function serve(cliOptions) {
 	});
 
 	const port = await listen(server, cliOptions.port);
-	const url = `http://127.0.0.1:${port}/?data=${DATA_URL_PATH.slice(1)}#/graphs`;
+	const url = `http://127.0.0.1:${port}/#/graphs`;
 	process.stderr.write(`Serving the web frontend at ${url}\nPress Ctrl+C to stop.\n`);
 	if (cliOptions.open) {
 		openBrowser(url);

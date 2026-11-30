@@ -1,8 +1,7 @@
 /**
  * Boot sequence: register the `x-view` directive, the stores and the view
- * components, load the dataset from the `?data=` URL (switching the config
- * store to that dataset's stored config), start the router, then start
- * Alpine. The dataset load is awaited before `start()` so the first render
+ * components, load the dataset (switching the config store to that dataset's
+ * stored config), start the router, then start Alpine. The dataset load is awaited before `start()` so the first render
  * already knows whether data exists.
  */
 import Alpine from "../vendor/alpine.esm.js";
@@ -49,11 +48,14 @@ function validate(data) {
 /**
  * Fetch, parse and validate a dataset, then load it.
  * @param {string} url
+ * @param {boolean} missingIsEmpty When true, a 404 means there is no data
+ *   rather than an error.
  * @returns {Promise<void>}
  * @throws {Error} With the reason when fetching, parsing or validation fails.
  */
-async function loadUrl(url) {
+async function loadUrl(url, missingIsEmpty) {
   const response = await fetch(url);
+  if (missingIsEmpty && response.status === 404) return;
   if (!response.ok) throw new Error(`fetching it failed with ${response.status}`);
   /** @type {unknown} */
   let parsed;
@@ -85,27 +87,29 @@ Alpine.store("app", {
 
 registerConfigStore();
 
-// The CLI opens the page with `?data=<url>`. The parameter stays in the URL,
-// so a reload fetches the data again from the CLI's server, which has to be
-// running for the page to work at all.
-const dataUrl = new URL(location.href).searchParams.get("data");
-if (dataUrl !== null) {
-  // Alpine has not started yet, so show progress with plain DOM. `x-view`
-  // replaces the placeholder with the first view.
-  const main = document.querySelector("main");
-  if (main !== null) {
-    const placeholder = document.createElement("p");
-    placeholder.setAttribute("aria-busy", "true");
-    placeholder.textContent = `Loading ${dataUrl}…`;
-    main.replaceChildren(placeholder);
-  }
-  try {
-    await loadUrl(dataUrl);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    /** @type {AppStore} */ (Alpine.store("app")).loadError =
-      `Could not load ${dataUrl}: ${reason}.`;
-  }
+// The CLI serves the dataset at this path next to the page (`DATA_URL_PATH`
+// in src/index.js), so a reload fetches it again from the CLI's server, which
+// has to be running for the page to work at all. The dev server and the tests
+// have no such route and pick a file with `?data=<url>` instead; there, a 404
+// on the default path just means no data.
+const DEFAULT_DATA_URL = "gitstat_result.json";
+const dataParam = new URL(location.href).searchParams.get("data");
+const dataUrl = dataParam ?? DEFAULT_DATA_URL;
+
+// Alpine has not started yet, so show progress with plain DOM. `x-view`
+// replaces the placeholder with the first view.
+const main = document.querySelector("main");
+if (main !== null) {
+  const placeholder = document.createElement("p");
+  placeholder.setAttribute("aria-busy", "true");
+  placeholder.textContent = `Loading ${dataUrl}…`;
+  main.replaceChildren(placeholder);
+}
+try {
+  await loadUrl(dataUrl, dataParam === null);
+} catch (error) {
+  const reason = error instanceof Error ? error.message : String(error);
+  /** @type {AppStore} */ (Alpine.store("app")).loadError = `Could not load ${dataUrl}: ${reason}.`;
 }
 
 // Let the config effect rebuild the dataset before the first render.

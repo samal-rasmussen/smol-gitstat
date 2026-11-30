@@ -28,9 +28,9 @@ One run goes through these steps, all in `main()`:
 
 With `--stdout` or `--no-serve` the run ends after step 2.
 
-The two projects meet in two places: the JSON format, and the URL the CLI
-opens, whose `?data=` parameter tells the frontend which file to import on
-boot.
+The two projects meet in two places: the JSON format, and the path the CLI
+serves the JSON at, `gitstat_result.json` next to the page, which the frontend
+fetches on boot.
 
 ## Design decisions
 

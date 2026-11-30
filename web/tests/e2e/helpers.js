@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 
 export const FIXTURE = fileURLToPath(new URL("../fixtures/small.json", import.meta.url));
 
-/** The fixture as the CLI would pass it: a `?data=` URL relative to the page. */
+/** The fixture as a `?data=` URL relative to the page. */
 export const FIXTURE_URL = "tests/fixtures/small.json";
 
 /**
- * Open the app on a view with the fixture loaded through `?data=`, as the CLI does.
+ * Open the app on a view with the fixture loaded through `?data=`.
  * @param {import('@playwright/test').Page} page
  * @param {string} [view]
  * @returns {Promise<void>}

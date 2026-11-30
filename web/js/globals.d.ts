@@ -7,7 +7,7 @@ interface AppStore {
   firstTime: number;
   lastTime: number;
   summary: string;
-  /** Why the `?data=` dataset could not be loaded, or "". */
+  /** Why the dataset could not be loaded, or "". */
   loadError: string;
 }
 

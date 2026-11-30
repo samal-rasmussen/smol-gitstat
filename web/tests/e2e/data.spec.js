@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { FIXTURE_URL, openFixture } from "./helpers.js";
+import { readFile } from "node:fs/promises";
+import { FIXTURE, FIXTURE_URL, openFixture } from "./helpers.js";
 
 test("?data= loads that dataset into the graphs", async ({ page }) => {
   await page.goto(`/?data=${FIXTURE_URL}`);
@@ -18,7 +19,17 @@ test("?data= stays in the URL, so a reload loads the data again", async ({ page 
   await expect(page.locator("nav")).toContainText("2 projects · 20 commits");
 });
 
-test("without ?data= the data views say how to get data", async ({ page }) => {
+test("without ?data= it loads gitstat_result.json, where the CLI serves it", async ({ page }) => {
+  const fixture = JSON.parse(await readFile(FIXTURE, "utf8"));
+  await page.route("**/gitstat_result.json", (route) => route.fulfill({ json: fixture }));
+  await page.goto("/#/graphs");
+  await expect(page.locator("nav")).toContainText("2 projects · 20 commits");
+  expect(page.url()).not.toContain("data=");
+});
+
+test("without ?data= or gitstat_result.json the data views say how to get data", async ({
+  page,
+}) => {
   await page.goto("/#/commits");
   await expect(page.getByRole("heading", { name: "No data" })).toBeVisible();
   await expect(page).toHaveURL(/#\/commits$/);

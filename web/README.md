@@ -5,8 +5,8 @@ time, per-author and per-file-type summaries, and a browsable commit list, with
 configurable aliases, file filters and exclusions. See the [root README](../README.md)
 for how to run it.
 
-Everything runs locally. The CLI opens the app with `?data=` pointing at the JSON it just
-wrote, and the app keeps nothing in the browser beyond your settings.
+Everything runs locally. The CLI serves the JSON it just wrote next to the app, which
+fetches it on boot, and the app keeps nothing in the browser beyond your settings.
 
 ## Running
 
@@ -20,7 +20,8 @@ npm run dev
 ```
 
 and open http://localhost:3000/?data=path/to/gitstat.json, with the path relative to this
-folder. Without `?data=` there is nothing to show. The tests use
+folder. Without `?data=` the app looks for `gitstat_result.json` in this folder, where
+the CLI would serve it, and shows nothing when it is missing. The tests use
 `?data=tests/fixtures/small.json`.
 
 ## Developing
