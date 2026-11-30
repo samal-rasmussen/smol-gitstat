@@ -1,39 +1,26 @@
-# smol-gitstat-web
+# smol-gitstat web frontend
 
-Git repository statistics in the browser. Drop a JSON file produced by
-[smol-gitstat](https://github.com/samal-rasmussen/smol-gitstat) on the upload page and get
-activity graphs over time, per-author and per-file-type summaries, and a browsable commit
-list — with configurable aliases, file filters and exclusions.
+The browser app that the `smol-gitstat` CLI serves on 127.0.0.1: activity graphs over
+time, per-author and per-file-type summaries, and a browsable commit list, with
+configurable aliases, file filters and exclusions. See the [root README](../README.md)
+for how to run it.
 
-Everything runs client-side. Uploaded data is parsed and stored only in your browser
-(IndexedDB) and can be removed at any time with the "Clear data" button.
-
-## Generating data
-
-Run [smol-gitstat](https://github.com/samal-rasmussen/smol-gitstat) in a repository:
-
-```sh
-npx smol-gitstat
-```
-
-It writes `gitstat_result.json`, serves this frontend locally and opens it with that data
-loaded (via `?data=gitstat_result.json`). To use the hosted frontend instead, run
-`npx smol-gitstat --no-serve` and drop the resulting `gitstat_result.json` on the upload
-page. The bundled sample
-(`samples/smol-gitstat-web.json`) is this repository's own history.
+Everything runs client-side. Data is stored only in the browser (IndexedDB) and can be
+removed with the "Clear data" button on the upload page.
 
 ## Running
 
 The app is buildless: plain HTML, CSS and JavaScript ES modules, with
 [Alpine.js](https://alpinejs.dev), [Chart.js](https://www.chartjs.org) and
-[Pico CSS](https://picocss.com) vendored in `vendor/`. Any static file server works:
+[Pico CSS](https://picocss.com) vendored in `vendor/`. To work on it without the CLI:
 
 ```sh
 npm install
 npm run dev
 ```
 
-and open http://localhost:3000.
+and open http://localhost:3000. Load data by dropping a JSON file written by the CLI on
+the upload page, or with the "Load sample" button (`samples/smol-gitstat-web.json`).
 
 ## Developing
 
@@ -54,10 +41,3 @@ npm run test:e2e
 ```
 
 `AGENTS.md` describes the architecture and how to work in the project.
-
-## Licence and credit
-
-MIT, see [LICENSE](LICENSE). smol-gitstat-web is a rewrite of
-[gitstat-web](https://github.com/nielskrijger/gitstat-web) by Niels Krijger, the source of
-[gitstat.com](https://gitstat.com) — thanks for the original idea and implementation. Icons
-are copied from [Lucide](https://lucide.dev) (ISC, see `assets/icons/LICENSE`).

@@ -1,7 +1,7 @@
 # smol-gitstat
 
-A tiny Node CLI that turns a git repository's history into a JSON logfile for
-[gitstat.com](https://gitstat.com). Published to npm as `smol-gitstat`; users run
+A tiny Node CLI that turns a git repository's history into a JSON logfile and
+serves a local web frontend that graphs it. Published to npm as `smol-gitstat`; users run
 it with `npx smol-gitstat` inside a repository. User-facing usage and flags are
 documented in [README.md](README.md); this file is for people (and agents)
 changing the code.

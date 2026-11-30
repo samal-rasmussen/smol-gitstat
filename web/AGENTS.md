@@ -13,7 +13,7 @@ the same commit.
 
 Principles, in priority order:
 
-1. **Buildless.** The repository is the deployable artifact. No bundler, no transpiler,
+1. **Buildless.** The folder is served as-is by the CLI. No bundler, no transpiler,
    no CSS preprocessor.
 2. **Minimal moving parts.** Three vendored runtime libraries, five dev tools. Anything
    else must justify itself against "could a few lines of our own code do this".
@@ -25,10 +25,10 @@ Principles, in priority order:
 
 ## Buildless: what that means here
 
-`index.html` plus `js/`, `css/`, `views/`, `vendor/` and `assets/` run as-is from any
-static file server. Views are fetched at runtime, so the app only works over HTTP — use
-`npm run dev` (sirv on port 3000), never `file://`. There is no live reload; edit and
-refresh.
+`index.html` plus `js/`, `css/`, `views/`, `vendor/` and `assets/` run as-is from a static
+file server: the `smol-gitstat` CLI on 127.0.0.1, or `npm run dev` while developing. Views
+are fetched at runtime, so the app only works over HTTP — use `npm run dev` (sirv on port
+3000), never `file://`. There is no live reload; edit and refresh.
 
 The three runtime libraries are vendored as single pinned files in `vendor/` — no CDN, no
 import map, and no new runtime dependencies without a very good reason:
@@ -94,8 +94,8 @@ exists. Two shell details matter: deferred classic scripts and module scripts ex
 document order, so `Chart` exists before `app.js` runs; and the empty `x-data` on `<body>`
 is required — Alpine only initialises trees rooted at an `x-data` element.
 
-**Router** (`js/router.js`): hash-based, so any static host works. A location looks like
-`#/graphs?agg=commits&by=author&unit=month&from=2020-01-01&to=2020-12-31`.
+**Router** (`js/router.js`): hash-based, so the static server needs no routes. A location looks
+like `#/graphs?agg=commits&by=author&unit=month&from=2020-01-01&to=2020-12-31`.
 `$store.router.view` is the path segment (`upload` for `/`, `graphs`, `commits`, `config`,
 `about`; unknown paths redirect to `/`), `$store.router.query` the parameters.
 `navigate(view, query)` writes the hash; `setQuery(patch)` merges parameters with

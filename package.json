@@ -1,7 +1,7 @@
 {
 	"name": "smol-gitstat",
 	"version": "2.0.0",
-	"description": "This tool generates a JSON logfile of a git repository, intended to be used on gitstat.com.",
+	"description": "This tool generates a JSON logfile of a git repository's history and serves a local web frontend that graphs it.",
 	"license": "MIT",
 	"author": "Sámal Rasmussen",
 	"repository": {

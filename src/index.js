@@ -427,7 +427,7 @@ async function serve(cliOptions) {
 
 	const port = await listen(server, cliOptions.port);
 	const url = `http://127.0.0.1:${port}/?data=${DATA_URL_PATH.slice(1)}#/graphs`;
-	process.stderr.write(`Serving the gitstat web frontend at ${url}\nPress Ctrl+C to stop.\n`);
+	process.stderr.write(`Serving the web frontend at ${url}\nPress Ctrl+C to stop.\n`);
 	if (cliOptions.open) {
 		openBrowser(url);
 	}
@@ -556,7 +556,7 @@ function getHelpText() {
 	return `smol-gitstat
 
 Generates gitstat_result.json from the current git repository, then serves
-the gitstat web frontend on localhost with that data loaded and opens it in
+the web frontend on localhost with that data loaded and opens it in
 the browser. Press Ctrl+C to stop the server.
 
 Usage:
