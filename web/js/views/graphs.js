@@ -69,7 +69,7 @@ export function registerGraphsView(Alpine) {
     );
 
   Alpine.data("graphsView", () => ({
-    agg: "commits",
+    agg: "mutations",
     by: "author",
     unit: "",
     from: "",
@@ -104,7 +104,7 @@ export function registerGraphsView(Alpine) {
     /** Read the query with defaults, then recompute and render. */
     sync() {
       const { query } = router();
-      this.agg = AGGREGATIONS.includes(query.agg) ? query.agg : "commits";
+      this.agg = AGGREGATIONS.includes(query.agg) ? query.agg : "mutations";
       this.by = GROUP_BYS.includes(query.by) ? query.by : "author";
       this.unit = UNITS.includes(query.unit) ? query.unit : "";
       this.from =
