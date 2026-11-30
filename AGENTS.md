@@ -1,89 +1,99 @@
 # smol-gitstat
 
-A tiny Node CLI that turns a git repository's history into a JSON logfile and
-serves a local web frontend that graphs it. Published to npm as `smol-gitstat`; users run
-it with `npx smol-gitstat` inside a repository. User-facing usage and flags are
-documented in [README.md](README.md); this file is for people (and agents)
-changing the code.
+A small Node CLI that turns a git repository's history into a JSON file and
+serves a local web frontend that graphs it. Published to npm as `smol-gitstat`;
+users run `npx smol-gitstat` inside a repository. Usage and flags are in
+[README.md](README.md).
 
-## What it does
+This file is for people and agents changing the code. It covers what the
+source cannot tell you: how the parts fit together, why they are built this
+way, and what is easy to get wrong. Leave out anything a reader would find by
+reading the code.
 
-1. Runs `git log --find-renames --numstat` with a custom `--format` that prints
-   a commit separator line (`------------------------ >8 ------------------------`)
-   followed by `hash:`, `parents:`, `subject:`, author/committer name and ISO
-   date, a `body:` line, the commit body verbatim up to a body-end sentinel line,
-   then the per-file `additions<TAB>deletions<TAB>path` numstat lines.
-   Git is run with `core.quotePath=false` so non-ASCII paths are printed as-is
-   instead of as quoted octal escapes.
-2. Streams stdout and splits it on the commit separator line, so one chunk = one commit.
-   The repo is never loaded into memory in full.
-3. Parses each chunk into a `Commit` object (`hash`, `author`, `committer`,
-   `message`, `files[]`, `isMerge`). `message` is the subject, and when the
-   commit has a body, a blank line and the body. Binary files report `-` in numstat and are
-   recorded with `isBinary: true` and 0 additions/deletions. Renames are printed
-   by git as `old => new` or `prefix{old => new}suffix`; they are recorded with
-   the new path as `filepath` and the old path as `renameOf`. `isMerge` is true
-   when there is more than one parent.
-4. Writes the result incrementally as
-   `{ "version": "1.0.0", "projects": [{ "name": <repo folder name>, "commits": [...] }] }`
-   to `gitstat_result.json` by default, or `--out <path>`, or `--stdout`.
-   A timing message goes to stderr when writing to a file.
-5. Unless `--stdout` or `--no-serve`, serves the web frontend in `web/` on
-   127.0.0.1 using `sirv` with `node:http`, and opens the browser at
-   `/?data=gitstat_result.json#/graphs`. `/gitstat_result.json` is a route
-   that streams the file written in step 4 (wherever `--out` put it); every
-   other path goes to sirv. The frontend's boot sees `?data=`, fetches and
-   imports that URL, then drops the parameter. The default port is 7070,
-   falling back to the next free one; an explicit `--port` that is taken is
-   an error. The process stays alive until Ctrl+C.
+## Two projects in one repository
 
-## Layout
+- **The CLI** is a single file, `src/index.js`. It runs `git log`, parses the
+  output, writes the JSON and serves the frontend.
+- **The web frontend** in `web/` is a separate project with its own
+  `package.json`, checks, tests and documentation. Read
+  [web/AGENTS.md](web/AGENTS.md) before changing anything there.
 
-- `README.md` — user docs (usage and flags). Update it alongside `getHelpText()`.
-- `src/index.js` — the entire CLI. It is the `main` entry and the
-  `smol-gitstat` bin. Everything (git spawning, streaming, parsing, CLI
-  parsing, output, serving) lives here.
-- `web/` — the buildless web frontend, a separate project with its own
-  `package.json`, checks and tests; see `web/AGENTS.md`. The CLI serves it
-  as-is from the installed package.
-- `package.json` — `files` whitelists `README.md`, `src/index.js`,
-  `LICENSE.md` and the runtime parts of `web/` (`index.html`, `css`, `js`,
-  `views`, `assets`, `vendor`, `LICENSE`) for publishing. Adding a new source
-  file or web folder means adding it here; check with `npm pack --dry-run`.
-- `tsconfig.json` — type-checks the plain JS via JSDoc (`allowJs` +
-  `checkJs`, `strict`, `noUncheckedIndexedAccess`). No emit; `dist/` is unused.
+They meet in two places: the JSON format, and the URL the CLI opens, whose
+`?data=` parameter tells the frontend which file to import on boot.
+
+## Design decisions
+
+- **Everything stays on the user's machine.** The server listens on 127.0.0.1
+  only, and the frontend vendors its libraries instead of loading them from a
+  CDN. Do not add anything that sends repository data, or any request,
+  elsewhere.
+- **History is streamed, never held in memory.** Git's output is split into
+  one chunk per commit, and each commit is written out as soon as it is
+  parsed, with the surrounding JSON written by hand. Memory use must not grow
+  with the size of the history, so do not collect commits into an array or
+  serialize the result in one piece.
+- **The `git log` output is a private text protocol.** `getCommits()` defines
+  it with a custom `--format`, and `parseCommitChunk()` reads it; change them
+  together. Two things make it fragile. Commit bodies are free text and can
+  contain lines that look like headers or file stats, which is why the body is
+  fenced by a sentinel line and copied verbatim. And git's output depends on
+  the user's git config, so anything the parser relies on is pinned with an
+  explicit flag (path quoting, rename detection). A new git option needs the
+  same care.
+- **The JSON format is a contract.** The frontend reads it, and users keep old
+  files and load them again later. Its description, and the limits that
+  `git log --numstat` puts on it, are under "Data model" in `web/AGENTS.md`.
+  So far the format has only grown and the frontend still reads older files;
+  keep it that way. A format change touches the CLI, the frontend, and the
+  frontend's test fixture and sample.
+- **The frontend is served as-is from the installed package.** Nothing is
+  built between `web/` and what users run, which is why the frontend has to
+  stay buildless. Only what `files` in the root `package.json` lists gets
+  published, so a new source file or `web/` folder that is not added there
+  works from a checkout and is missing after `npx`. Check with
+  `npm pack --dry-run`.
+- **stdout carries data, stderr carries messages.** `--stdout` exists for
+  piping the JSON, so progress, the summary line and the server URL all go to
+  stderr, and the progress line is drawn only on a terminal.
 
 ## Conventions
 
-- Plain ESM JavaScript (`"type": "module"`), no build step, no transpiling.
-  Types are JSDoc `@typedef` / `@param` / `@returns` comments and must satisfy
+- Plain ESM JavaScript with no build step. Types are JSDoc comments checked by
   `tsc --noEmit`.
-- Requires Node >= 24. Only Node built-ins plus three small deps:
-  `@simple-libs/stream-utils` (`splitStream`),
-  `@simple-libs/child-process-utils` (`outputStream`) and `sirv` (static
-  file serving for the web frontend).
-- Tabs for indentation, double quotes, semicolons.
-- CLI flags are parsed with `node:util` `parseArgs` in strict mode; unknown
-  flags throw. Keep `getHelpText()` and the README flags list in sync when
-  changing options.
-- Errors are printed to stderr and set `process.exitCode = 1`; do not
-  `process.exit()` mid-stream.
+- Tabs, double quotes, semicolons. Nothing enforces this for the CLI; match
+  the file.
+- Dependencies are few and pinned to exact versions. A new one needs a good
+  reason.
+- A flag lives in three places that must agree: `parseCliOptions()`,
+  `getHelpText()` and the flags list in the README.
+- Report an error by throwing; `main()`'s handler prints it to stderr and sets
+  `process.exitCode`. Never call `process.exit()`, which can cut off output
+  that is still being written.
+- Commit messages follow `.agents/skills/commit/SKILL.md`. Never add agent or
+  AI attribution to a commit.
+- `CLAUDE.md` only imports this file. Edit `AGENTS.md`.
 
 ## Working in the repo
 
 ```sh
-npm install          # installs typescript + the runtime deps
-npm run check        # tsc --noEmit — the CLI's only test/lint gate; run before committing
-node src/index.js    # run against the current repo, writes gitstat_result.json and serves the frontend
-node src/index.js --no-serve -o /tmp/out.json && head -30 /tmp/out.json   # inspect output shape
+npm install
+npm run check                                  # the CLI's only automated gate
+node src/index.js --no-serve -o /tmp/out.json  # generate, then inspect the JSON
+node src/index.js -o /tmp/out.json             # full run: generate, serve, open the browser
 ```
 
-There is no test suite for the CLI. Verify changes by running the script
-against this repo (or a larger one) and inspecting the JSON, and by running
-`npm run check`. Changes under `web/` go through that project's own checks
-(`cd web && npm run check && npm run lint && npm test && npm run test:e2e`).
+The CLI has no tests. Verify a change by running it against this repository
+and a larger one whose history has renames, binary files, merges and non-ASCII
+paths, then reading the JSON. Pass `-o` when running inside this repository:
+the default `gitstat_result.json` lands in the working directory and is not
+gitignored.
 
-## Publishing
+Changes under `web/` go through that project's own checks, listed in
+`web/AGENTS.md`.
 
-`npm run release` runs the type check and then `npm publish --access public`
-against registry.npmjs.org. Bump `version` in `package.json` first.
+## Releasing
+
+Bump `version` in `package.json`, then run `npm run release`. It runs only the
+CLI's type check before publishing, so run the frontend's checks yourself
+first. The frontend ships inside the same package: a frontend-only change
+reaches users only through a new release.
