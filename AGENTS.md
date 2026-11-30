@@ -18,8 +18,19 @@ reading the code.
   `package.json`, checks, tests and documentation. Read
   [web/AGENTS.md](web/AGENTS.md) before changing anything there.
 
-They meet in two places: the JSON format, and the URL the CLI opens, whose
-`?data=` parameter tells the frontend which file to import on boot.
+One run goes through these steps, all in `main()`:
+
+1. `git log` is spawned and its output streamed, one chunk per commit.
+2. Each chunk is parsed into a commit and written straight to the JSON file.
+3. A local HTTP server serves `web/` as static files, plus one route that
+   streams the JSON file just written.
+4. The browser is opened on that server, and the frontend imports the JSON.
+
+With `--stdout` or `--no-serve` the run ends after step 2.
+
+The two projects meet in two places: the JSON format, and the URL the CLI
+opens, whose `?data=` parameter tells the frontend which file to import on
+boot.
 
 ## Design decisions
 
@@ -41,11 +52,10 @@ They meet in two places: the JSON format, and the URL the CLI opens, whose
   explicit flag (path quoting, rename detection). A new git option needs the
   same care.
 - **The JSON format is a contract.** The frontend reads it, and users keep old
-  files and load them again later. Its description, and the limits that
-  `git log --numstat` puts on it, are under "Data model" in `web/AGENTS.md`.
-  So far the format has only grown and the frontend still reads older files;
-  keep it that way. A format change touches the CLI, the frontend, and the
-  frontend's test fixture and sample.
+  files and load them again later. So far the format has only grown and the
+  frontend still reads older files; keep it that way. A format change touches
+  the CLI, the frontend, and the frontend's test fixture and sample. The
+  format is described under "The JSON format" below.
 - **The frontend is served as-is from the installed package.** Nothing is
   built between `web/` and what users run, which is why the frontend has to
   stay buildless. Only what `files` in the root `package.json` lists gets
@@ -55,6 +65,27 @@ They meet in two places: the JSON format, and the URL the CLI opens, whose
 - **stdout carries data, stderr carries messages.** `--stdout` exists for
   piping the JSON, so progress, the summary line and the server URL all go to
   stderr, and the progress line is drawn only on a terminal.
+
+## The JSON format
+
+The shape is the `Commit` and `FileChange` typedefs in `src/index.js`, wrapped
+as `{ version, projects: [{ name, commits }] }`. What the types do not say:
+
+- Timestamps are ISO 8601 strings with an offset.
+- `message` is the subject, followed by a blank line and the body when there
+  is one.
+- A binary file has `isBinary: true` and zero counts.
+- A renamed file carries its new path in `filepath` and the old one in
+  `renameOf`.
+- `rawAdditions` and `rawDeletions` always equal `additions` and `deletions`.
+  The frontend ignores them.
+
+Two limits of `git log --numstat` carry through to everything built on the
+data. There is no similarity score for renames, so a pure rename is 0/0 and
+contributes nothing. And merge commits arrive with an empty `files` array.
+
+How the frontend validates and interprets the data is under "Data model" in
+`web/AGENTS.md`.
 
 ## Conventions
 
@@ -87,6 +118,10 @@ and a larger one whose history has renames, binary files, merges and non-ASCII
 paths, then reading the JSON. Pass `-o` when running inside this repository:
 the default `gitstat_result.json` lands in the working directory and is not
 gitignored.
+
+Test against a **full** clone. `git log --numstat` needs blob contents, so on
+a partial clone (`--filter=blob:none`) git fetches every blob lazily and the
+run effectively hangs.
 
 Changes under `web/` go through that project's own checks, listed in
 `web/AGENTS.md`.
